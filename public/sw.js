@@ -1,4 +1,4 @@
-const CACHE_NAME = "shangreath-v2";
+const CACHE_NAME = "shangreath-v3";
 
 const CORE_ASSETS = [
   "./",
@@ -56,7 +56,7 @@ self.addEventListener("fetch", (event) => {
       caches.match(request).then((cached) => {
         if (cached) return cached;
         return fetch(request).then((response) => {
-          if (response && response.ok) {
+          if (response && response.ok && response.type === "basic") {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
@@ -73,14 +73,20 @@ self.addEventListener("fetch", (event) => {
       const cached = await cache.match(request);
       const networkPromise = fetch(request)
         .then((response) => {
-          if (response && response.ok) {
+          if (response && response.ok && response.type === "basic") {
             cache.put(request, response.clone());
           }
           return response;
         })
         .catch(() => null);
 
-      return cached || (await networkPromise) || cache.match("./index.html");
+      if (cached) return cached;
+      const networkResponse = await networkPromise;
+      if (networkResponse) return networkResponse;
+      if (request.mode === "navigate") {
+        return (await cache.match("./index.html")) || Response.error();
+      }
+      return Response.error();
     })
   );
 });
