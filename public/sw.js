@@ -1,4 +1,4 @@
-const CACHE_NAME = "shangreath-v3";
+const CACHE_NAME = "shangreath-v4";
 
 const CORE_ASSETS = [
   "./",

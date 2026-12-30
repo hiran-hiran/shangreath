@@ -61,13 +61,80 @@ const ORIN_SPECS: Record<SpecKey, OrinVoiceSpec> = {
 };
 
 type WebkitWindow = Window & { webkitAudioContext?: typeof AudioContext };
+type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
+
+function createSilentWavUrl(): string {
+  const sampleRate = 8000;
+  const numSamples = 400; // 50ms silence (8-bit unsigned PCM)
+  const buffer = new ArrayBuffer(44 + numSamples);
+  const view = new DataView(buffer);
+
+  const writeStr = (offset: number, s: string) => {
+    for (let i = 0; i < s.length; i++) {
+      view.setUint8(offset + i, s.charCodeAt(i));
+    }
+  };
+
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + numSamples, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true); // 8-bit
+  writeStr(36, "data");
+  view.setUint32(40, numSamples, true);
+  new Uint8Array(buffer, 44).fill(128); // 0x80 = silence in unsigned 8-bit PCM
+
+  return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
+}
 
 export class OrinSynthesizer {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
+  private silentAudio: HTMLAudioElement | null = null;
+  private playbackUnlocked = false;
+
+  public unlockPlaybackSession(): void {
+    // iOS 17+ Safari: Web Audio を playback カテゴリへ切り替え（マナーモード中でも再生）
+    try {
+      const nav = navigator as AudioSessionNavigator;
+      if (nav.audioSession && nav.audioSession.type !== "playback") {
+        nav.audioSession.type = "playback";
+      }
+    } catch {
+      // 非対応ブラウザでは無視
+    }
+
+    // フォールバック: ユーザー操作内で無音 <audio> を再生して iOS のオーディオセッションを昇格
+    if (!this.playbackUnlocked) {
+      try {
+        if (!this.silentAudio) {
+          this.silentAudio = new Audio(createSilentWavUrl());
+          this.silentAudio.setAttribute("playsinline", "");
+          this.silentAudio.preload = "auto";
+        }
+        const p = this.silentAudio.play();
+        if (p) {
+          p.then(() => {
+            this.playbackUnlocked = true;
+          }).catch(() => {
+            // 自動再生ブロック時は次回のユーザー操作で再試行
+          });
+        }
+      } catch {
+        // 無視
+      }
+    }
+  }
 
   public ensureContext(): AudioContext | null {
+    this.unlockPlaybackSession();
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as WebkitWindow).webkitAudioContext;
       if (!AudioCtx) return null;
@@ -103,6 +170,7 @@ export class OrinSynthesizer {
   }
 
   public resumeOnVisibilityReturn(): void {
+    this.playbackUnlocked = false;
     if (this.ctx && this.ctx.state !== "running") {
       this.ctx.resume().catch(() => {
         // ユーザー操作前の自動再開失敗は無視
