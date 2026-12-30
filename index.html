@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Shangreath — 呼吸瞑想タイマー</title>
+  <meta name="description" content="コヒーレント呼吸法（5秒吸う・5秒吐く）をベースにしたミニマルな呼吸瞑想タイマー">
+  <meta name="theme-color" content="#0B0D10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Shangreath">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 上部ヘッダー -->
+    <header class="app-header">
+      <div class="header-left">
+        <span class="brand-name" aria-label="Shangreath">Shangreath</span>
+        <button
+          type="button"
+          id="btn-open-settings"
+          class="summary-badge"
+          aria-label="呼吸とセッションの設定を開く"
+        >
+          <span id="summary-text">吸5s / 吐5s ・ 全300s</span>
+          <svg class="badge-chevron" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4.5 6.25L8 9.75L11.5 6.25" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      <button
+        type="button"
+        id="btn-open-guide"
+        class="icon-btn"
+        aria-label="呼吸のやり方を開く"
+        title="呼吸のやり方"
+      >
+        <span aria-hidden="true">?</span>
+      </button>
+    </header>
+
+    <!-- 中央ステージ -->
+    <main class="stage-area">
+      <div class="visual-stage" aria-hidden="true">
+        <!-- 第2層：最大膨張ガイドリング（固定） -->
+        <div class="guide-ring"></div>
+        <!-- 第2層：呼吸連動ハロー（伸縮） -->
+        <div id="breath-halo" class="breath-halo"></div>
+        <!-- 第3層：中央シルエット（透過ローキー逆光シルエット） -->
+        <img
+          src="./silhouette.png"
+          alt="座禅を組むシルエット"
+          class="silhouette-img"
+          draggable="false"
+        >
+      </div>
+
+      <!-- テキスト情報エリア（シルエット直下） -->
+      <div class="readout" aria-live="polite" aria-atomic="true">
+        <div id="phase-label" class="phase-label">準備完了</div>
+        <div id="phase-seconds" class="phase-seconds" aria-label="フェーズ残り秒数">&nbsp;</div>
+        <div id="session-time" class="session-time">残り 05:00</div>
+      </div>
+    </main>
+
+    <!-- 下部コントロール -->
+    <footer class="controls">
+      <button
+        type="button"
+        id="btn-mute"
+        class="control-btn secondary-btn"
+        aria-label="サウンドのオン・オフを切り替え"
+        aria-pressed="false"
+        title="サウンド切替"
+      >
+        <svg id="icon-sound-on" class="ctrl-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5L6 9H3v6h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <svg id="icon-sound-off" class="ctrl-icon hidden" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5L6 9H3v6h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="btn-main"
+        class="control-btn primary-btn"
+      >
+        開始
+      </button>
+
+      <button
+        type="button"
+        id="btn-reset"
+        class="control-btn secondary-btn is-hidden-control"
+        aria-label="リセット"
+        title="リセット"
+        disabled
+      >
+        <svg class="ctrl-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 12a8 8 0 102.3-5.6L4 8.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M4 4.5v4.2h4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </footer>
+  </div>
+
+  <!-- 設定ボトムシート -->
+  <div id="sheet-settings" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-hidden="true">
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="settings-title" class="sheet-title">設定</h2>
+        <button type="button" class="sheet-close-btn" data-close-sheet="sheet-settings" aria-label="設定を閉じる">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <!-- クイックプリセット -->
+        <section class="settings-section">
+          <h3 class="section-label">呼吸プリセット</h3>
+          <div class="chip-group" role="group" aria-label="呼吸プリセット">
+            <button type="button" class="chip-btn" data-preset="coherent">コヒーレント 5-0-5-0</button>
+            <button type="button" class="chip-btn" data-preset="box">ボックス 5-5-5-5</button>
+            <button type="button" class="chip-btn" data-preset="478">4-7-8</button>
+          </div>
+        </section>
+
+        <!-- 呼吸サイクル -->
+        <section class="settings-section">
+          <h3 class="section-label">呼吸サイクル（秒）</h3>
+          <div class="cycle-grid">
+            <div class="stepper-row">
+              <label for="input-inhale" class="stepper-label">吸う</label>
+              <div class="stepper-controls">
+                <button type="button" class="step-btn" data-step-target="input-inhale" data-step-delta="-1" aria-label="吸う秒数を1秒減らす">−</button>
+                <input id="input-inhale" type="number" inputmode="numeric" min="1" max="60" value="5" class="num-input">
+                <button type="button" class="step-btn" data-step-target="input-inhale" data-step-delta="1" aria-label="吸う秒数を1秒増やす">+</button>
+              </div>
+            </div>
+
+            <div class="stepper-row">
+              <label for="input-hold-in" class="stepper-label">止める1 <span class="hint-sub">(0で省略)</span></label>
+              <div class="stepper-controls">
+                <button type="button" class="step-btn" data-step-target="input-hold-in" data-step-delta="-1" aria-label="止める1の秒数を1秒減らす">−</button>
+                <input id="input-hold-in" type="number" inputmode="numeric" min="0" max="60" value="0" class="num-input">
+                <button type="button" class="step-btn" data-step-target="input-hold-in" data-step-delta="1" aria-label="止める1の秒数を1秒増やす">+</button>
+              </div>
+            </div>
+
+            <div class="stepper-row">
+              <label for="input-exhale" class="stepper-label">吐く</label>
+              <div class="stepper-controls">
+                <button type="button" class="step-btn" data-step-target="input-exhale" data-step-delta="-1" aria-label="吐く秒数を1秒減らす">−</button>
+                <input id="input-exhale" type="number" inputmode="numeric" min="1" max="60" value="5" class="num-input">
+                <button type="button" class="step-btn" data-step-target="input-exhale" data-step-delta="1" aria-label="吐く秒数を1秒増やす">+</button>
+              </div>
+            </div>
+
+            <div class="stepper-row">
+              <label for="input-hold-out" class="stepper-label">止める2 <span class="hint-sub">(0で省略)</span></label>
+              <div class="stepper-controls">
+                <button type="button" class="step-btn" data-step-target="input-hold-out" data-step-delta="-1" aria-label="止める2の秒数を1秒減らす">−</button>
+                <input id="input-hold-out" type="number" inputmode="numeric" min="0" max="60" value="0" class="num-input">
+                <button type="button" class="step-btn" data-step-target="input-hold-out" data-step-delta="1" aria-label="止める2の秒数を1秒増やす">+</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 全体セッション時間 -->
+        <section class="settings-section">
+          <h3 class="section-label">セッション時間（秒 / 0で無制限）</h3>
+          <div class="stepper-row total-row">
+            <label for="input-total" class="stepper-label">合計時間</label>
+            <div class="stepper-controls">
+              <button type="button" class="step-btn" data-step-target="input-total" data-step-delta="-10" aria-label="セッション時間を10秒減らす">−</button>
+              <input id="input-total" type="number" inputmode="numeric" min="0" max="3600" value="300" class="num-input wide-input">
+              <button type="button" class="step-btn" data-step-target="input-total" data-step-delta="10" aria-label="セッション時間を10秒増やす">+</button>
+            </div>
+          </div>
+          <div class="chip-group duration-chips" role="group" aria-label="セッション時間のクイック選択">
+            <button type="button" class="chip-btn" data-duration="60">60秒</button>
+            <button type="button" class="chip-btn" data-duration="180">180秒</button>
+            <button type="button" class="chip-btn" data-duration="300">300秒</button>
+            <button type="button" class="chip-btn" data-duration="600">600秒</button>
+            <button type="button" class="chip-btn" data-duration="0">無制限</button>
+          </div>
+        </section>
+
+        <!-- ガイドオプション -->
+        <section class="settings-section">
+          <h3 class="section-label">ガイド・フィードバック</h3>
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <span>おりんサウンド</span>
+              <input type="checkbox" id="toggle-sound" class="toggle-input" checked>
+              <span class="toggle-track" aria-hidden="true"></span>
+            </label>
+            <label class="toggle-row">
+              <span>バイブレーション</span>
+              <input type="checkbox" id="toggle-vibration" class="toggle-input">
+              <span class="toggle-track" aria-hidden="true"></span>
+            </label>
+            <label class="toggle-row">
+              <span>フェーズ残り秒数を表示</span>
+              <input type="checkbox" id="toggle-remaining" class="toggle-input" checked>
+              <span class="toggle-track" aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <button type="button" id="btn-test-orin" class="test-sound-btn">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <circle cx="10" cy="10" r="2.2" fill="currentColor"/>
+            </svg>
+            <span>おりんを試聴する</span>
+          </button>
+          <p class="sound-note">※ iOSではマナーモード（消音スイッチ）がONの場合、音が鳴らないことがあります。</p>
+        </section>
+
+        <div class="sheet-footer-link">
+          <button type="button" id="btn-settings-to-guide" class="text-link-btn">呼吸のやり方を見る →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 呼吸のやり方ガイドシート -->
+  <div id="sheet-guide" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-title" aria-hidden="true">
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="guide-title" class="sheet-title">呼吸のやり方</h2>
+        <button type="button" class="sheet-close-btn" data-close-sheet="sheet-guide" aria-label="ガイドを閉じる">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <ol class="guide-list">
+          <li class="guide-item">
+            <h3 class="guide-item-title">胸いっぱいに吸わない（7〜8割で十分）</h3>
+            <p class="guide-item-desc">5秒かけて限界まで吸い込むと力みや息苦しさにつながります。普段より少しゆっくり、肺の7〜8割を自然に満たす程度の楽な呼吸量を保ちます。</p>
+          </li>
+          <li class="guide-item">
+            <h3 class="guide-item-title">鼻から吸って、鼻から吐く</h3>
+            <p class="guide-item-desc">口呼吸ではなく鼻呼吸を基本にします。鼻を通すことで適度な空気の抵抗が生まれ、一定のペースをコントロールしやすくなります。</p>
+          </li>
+          <li class="guide-item">
+            <h3 class="guide-item-title">肩ではなくお腹をゆるめる</h3>
+            <p class="guide-item-desc">胸や肩を上下させて頑張るのではなく、息を吸うとお腹や肋骨の下部がふわりと広がり、吐くと静かに戻る感覚を意識します。</p>
+          </li>
+          <li class="guide-item">
+            <h3 class="guide-item-title">息を止めず、波のようにつなぐ</h3>
+            <p class="guide-item-desc">「吸う」から「吐く」へ折り返す瞬間に喉をロックせず、振り子のように途切れなく滑らかにつなぎます（※「止める」秒数を設定している場合を除く）。</p>
+          </li>
+          <li class="guide-item">
+            <h3 class="guide-item-title">楽な姿勢で、音か円に意識を戻す</h3>
+            <p class="guide-item-desc">背筋を軽く伸ばして座り（仰向けでも可）、目は閉じるか画面の円をぼんやり眺めます。雑念が浮かんでも消そうとせず、切り替わりのおりんの音にそっと意識を戻します。</p>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
